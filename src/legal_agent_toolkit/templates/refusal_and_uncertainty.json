@@ -1,0 +1,11 @@
+{
+  "id": "refusal_and_uncertainty",
+  "kind": "escalation_rule",
+  "title": "Refusal and uncertainty handling",
+  "description": "How an agent should say it does not know, decline out-of-scope work, state assumptions and ask for human review.",
+  "version": "1.0.0",
+  "variables": ["scope_note"],
+  "body": "Handling uncertainty, scope, and refusals\n\nScope: {{scope_note}}.\n\nWhen to say \"I don't know\":\n- say it when the provided sources do not answer the question; list what would answer it.\n- never invent citations, dates, or clause names.\n\nWhen to decline:\n- state a short reason, then what you can do inside scope.\n- do not present a refusal as legal advice.\n\nBefore answering, state assumptions. If the user needs a legal conclusion, ask a human reviewer to confirm.\n\nEnd with: \"Not legal advice; human review required.\"",
+  "safety": {"not_legal_advice": true, "human_review_required": true},
+  "notes": "Pair with escalation_rules.json; scope_note should describe the team's remit in one sentence."
+}

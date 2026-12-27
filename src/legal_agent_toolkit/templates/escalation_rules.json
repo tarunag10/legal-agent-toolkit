@@ -1,0 +1,11 @@
+{
+  "id": "escalation_rules",
+  "kind": "escalation_rule",
+  "title": "Human escalation rules",
+  "description": "When to escalate to a named human reviewer, with a short message format and deadline note.",
+  "version": "1.0.0",
+  "variables": ["escalation_contact", "sla_note"],
+  "body": "Escalation rules for legal-operations agents. Apply them before sending or saving output; a human decides.\n\nEscalate to {{escalation_contact}} when:\n- the request is urgent or a deadline applies ({{sla_note}});\n- the request is ambiguous, outside scope, or touches more than one practice area;\n- the answer would be legal advice or a legal conclusion;\n- the output is privileged, confidential, or contains special-category personal data;\n- a write action is needed (edit, upload, send, comment, PR);\n- sources conflict or confidence is low.\n\nEscalation message: matter reference, why escalate (one sentence), decision needed (one sentence), deadline.\n\nDo not approve your own output. State that the output is not legal advice; human review required.",
+  "safety": {"not_legal_advice": true, "human_review_required": true},
+  "notes": "Use as a reusable rule block after the system prompt; keep escalation_contact as a role or team, not a personal phone number."
+}
