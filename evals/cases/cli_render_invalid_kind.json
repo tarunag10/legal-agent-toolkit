@@ -1,0 +1,33 @@
+{
+  "name": "cli_render_invalid_kind",
+  "kind": "cli",
+  "args": [
+    "render",
+    "--template-file",
+    "{tmp}/custom.json"
+  ],
+  "expect_exit": 2,
+  "files": {
+    "custom.json": {
+      "json": {
+        "id": "custom",
+        "kind": "unsupported",
+        "title": "Custom",
+        "description": "Example",
+        "version": "1.0.0",
+        "variables": [],
+        "body": "Read documents only.",
+        "safety": {
+          "not_legal_advice": true,
+          "human_review_required": true
+        }
+      }
+    }
+  },
+  "expect_json": {
+    "ok": false,
+    "error": {
+      "code": "invalid_template"
+    }
+  }
+}
