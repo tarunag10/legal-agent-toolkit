@@ -1,0 +1,22 @@
+{
+  "name": "cli_vars_bad_json",
+  "kind": "cli",
+  "args": [
+    "render",
+    "tool_use_read_only",
+    "--vars-file",
+    "{tmp}/invalid.json"
+  ],
+  "expect_exit": 2,
+  "files": {
+    "invalid.json": {
+      "hex": "7b"
+    }
+  },
+  "expect_json": {
+    "ok": false,
+    "error": {
+      "code": "invalid_json"
+    }
+  }
+}

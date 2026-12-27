@@ -1,0 +1,16 @@
+{
+  "name": "cli_invalid_argument",
+  "kind": "cli",
+  "args": [
+    "render",
+    "--var",
+    "invalid"
+  ],
+  "expect_exit": 2,
+  "expect_json": {
+    "ok": false,
+    "error": {
+      "code": "invalid_arguments"
+    }
+  }
+}

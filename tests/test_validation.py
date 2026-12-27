@@ -180,7 +180,7 @@ def test_list_templates_reports_invalid_files(tmp_path, monkeypatch):
     monkeypatch.setattr(templates, "TEMPLATES_DIR", tmp_path)
     (tmp_path / "broken.json").write_text("{not json", encoding="utf-8")
     (tmp_path / "bad.json").write_text(json.dumps({"id": "bad"}), encoding="utf-8")
-    (tmp_path / "good.json").write_text(json.dumps(base_template()), encoding="utf-8")
+    (tmp_path / "example_prompt.json").write_text(json.dumps(base_template()), encoding="utf-8")
     listed = list_templates()
     by_id = {item["id"]: item for item in listed}
     assert by_id["broken"]["valid"] is False

@@ -80,16 +80,29 @@ def run_case(case: dict[str, Any], tmp: Path) -> tuple[bool, str]:
         return matches(report, case["expect"]), json.dumps(report, sort_keys=True)[:400]
 
     if kind == "cli":
+        for name, fixture in case.get("files", {}).items():
+            if Path(name).name != name or name in ("", ".", ".."):
+                raise ValueError("eval fixture must be a local filename")
+            path = tmp / name
+            if "hex" in fixture:
+                path.write_bytes(bytes.fromhex(fixture["hex"]))
+            else:
+                path.write_text(json.dumps(fixture["json"]), encoding="utf-8")
         args = [arg.replace("{tmp}", str(tmp)) for arg in case["args"]]
         buffer = io.StringIO()
         with redirect_stdout(buffer):
-            exit_code = main(args)
+            try:
+                exit_code = main(args)
+            except SystemExit as exc:
+                exit_code = exc.code
         output = buffer.getvalue()
         ok = exit_code == case["expect_exit"]
         if ok and case.get("expect_json") is not None:
             ok = matches(json.loads(output), case["expect_json"])
         if ok and case.get("expect_text_contains") is not None:
             ok = all(needle in output for needle in case["expect_text_contains"])
+        if ok and case.get("expect_text") is not None:
+            ok = output == case["expect_text"]
         return ok, output.strip()[:400]
 
     raise ValueError(f"unknown eval kind {kind!r}")
