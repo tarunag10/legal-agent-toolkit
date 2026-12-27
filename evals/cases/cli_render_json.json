@@ -1,0 +1,22 @@
+{
+  "name": "cli_render_json_metadata",
+  "kind": "cli",
+  "args": [
+    "render",
+    "contract_reviewer",
+    "--var",
+    "playbook_name=Sales playbook",
+    "--var",
+    "reviewer_role=commercial lawyer",
+    "--format",
+    "json"
+  ],
+  "expect_exit": 0,
+  "expect_json": {
+    "ok": true,
+    "id": "contract_reviewer",
+    "kind": "system_prompt",
+    "variables_used": ["playbook_name", "reviewer_role"],
+    "text": {"$contains": "Sales playbook"}
+  }
+}

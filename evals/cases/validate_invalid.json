@@ -1,0 +1,20 @@
+{
+  "name": "validate_template_reports_undeclared_and_safety_errors",
+  "kind": "validate",
+  "template": {
+    "id": "broken_prompt",
+    "kind": "system_prompt",
+    "title": "Broken",
+    "description": "Broken example.",
+    "version": "1.0.0",
+    "variables": ["team"],
+    "body": "Hello {{team}} and {{missing}}.",
+    "safety": {"not_legal_advice": false, "human_review_required": true}
+  },
+  "expect": {
+    "valid": false,
+    "errors": {
+      "$contains": {"$contains": "used in body but not declared: missing"}
+    }
+  }
+}

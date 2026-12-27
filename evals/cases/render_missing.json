@@ -1,0 +1,13 @@
+{
+  "name": "render_missing_variable_is_error",
+  "kind": "render",
+  "template": "escalation_rules",
+  "values": {"escalation_contact": "duty lawyer"},
+  "expect": {
+    "ok": false,
+    "error": {
+      "code": "variable_mismatch",
+      "details": {"$contains": {"$contains": "missing: sla_note"}}
+    }
+  }
+}

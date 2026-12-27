@@ -1,0 +1,15 @@
+{
+  "name": "render_contract_reviewer_golden",
+  "kind": "render",
+  "template": "contract_reviewer",
+  "values": {
+    "playbook_name": "Sales playbook",
+    "reviewer_role": "commercial lawyer"
+  },
+  "expect": {
+    "ok": true,
+    "id": "contract_reviewer",
+    "text_sha256": "85ce6cd1b2f25f646c376005fedab8a734a954ce043e593a4dfa72672a432e3a",
+    "text": {"$contains": "against Sales playbook for a commercial lawyer"}
+  }
+}

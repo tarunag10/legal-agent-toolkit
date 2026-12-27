@@ -1,0 +1,5 @@
+{
+  "name": "validate_all_bundled_templates",
+  "kind": "validate_all",
+  "expect": {"ok": true, "count": 5, "valid": 5}
+}

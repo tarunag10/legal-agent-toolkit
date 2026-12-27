@@ -1,0 +1,7 @@
+{
+  "name": "cli_validate_all_exits_zero",
+  "kind": "cli",
+  "args": ["validate"],
+  "expect_exit": 0,
+  "expect_json": {"ok": true, "count": 5, "valid": 5}
+}

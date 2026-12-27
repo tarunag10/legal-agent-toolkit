@@ -1,0 +1,16 @@
+{
+  "name": "render_escalation_rules_golden",
+  "kind": "render",
+  "template": "escalation_rules",
+  "values": {
+    "escalation_contact": "duty lawyer",
+    "sla_note": "4 business hours"
+  },
+  "expect": {
+    "ok": true,
+    "id": "escalation_rules",
+    "kind": "escalation_rule",
+    "text_sha256": "d2f622e8b16c79ab80f06c9bf867902b83e941a286402b96edb273b7e3ee5776",
+    "text": {"$contains": "Escalate to duty lawyer"}
+  }
+}
