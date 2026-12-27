@@ -1,0 +1,15 @@
+{
+  "name": "cli_render_text_with_vars",
+  "kind": "cli",
+  "args": [
+    "render",
+    "tool_use_read_only",
+    "--var",
+    "tool_names=documents.read, documents.find_terms"
+  ],
+  "expect_exit": 0,
+  "expect_text_contains": [
+    "Available read-only tools: documents.read, documents.find_terms",
+    "Not legal advice; human review required."
+  ]
+}

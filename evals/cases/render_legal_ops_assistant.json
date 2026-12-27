@@ -1,0 +1,19 @@
+{
+  "name": "render_legal_ops_assistant_golden",
+  "kind": "render",
+  "template": "legal_ops_assistant",
+  "values": {
+    "firm_name": "Example Law LLP",
+    "practice_area": "commercial",
+    "escalation_contact": "legal-ops lead"
+  },
+  "expect": {
+    "ok": true,
+    "id": "legal_ops_assistant",
+    "kind": "system_prompt",
+    "version": "1.0.0",
+    "text_sha256": "f30110b58bbc126cb3e3b385f41bafca0e408e5e14d6f99b636d2e1255448cc5",
+    "text": {"$contains": "You are a legal-operations assistant for Example Law LLP"},
+    "disclaimer": {"$contains": "not legal advice"}
+  }
+}

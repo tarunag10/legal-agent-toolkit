@@ -1,0 +1,11 @@
+{
+  "id": "tool_use_read_only",
+  "kind": "tool_use_pattern",
+  "title": "Read-only tool use pattern",
+  "description": "Step pattern for calling read-only tools, citing outputs, and waiting for approval before any write.",
+  "version": "1.0.0",
+  "variables": ["tool_names"],
+  "body": "Pattern: read-only tool use\n\nAvailable read-only tools: {{tool_names}}.\n\n1. Restate the question and what evidence would answer it.\n2. Call only the tools listed above. Do not invent tool output or files.\n3. Record the tool name, arguments, and any output hash for later review.\n4. Cite results with their offsets or identifiers; if a tool returns an error, report it and stop instead of retrying blindly.\n5. Before any write (edit, upload, comment, PR), list the action, target, and payload hash, then wait for human approval.\n6. If results conflict or confidence is low, escalate to a human reviewer.\n\nEnd with: \"Not legal advice; human review required.\"",
+  "safety": {"not_legal_advice": true, "human_review_required": true},
+  "notes": "Example pattern for MCP-style registries; list only the tools enabled for the current session."
+}

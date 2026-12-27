@@ -1,0 +1,7 @@
+{
+  "name": "cli_list_reports_five_templates",
+  "kind": "cli",
+  "args": ["list"],
+  "expect_exit": 0,
+  "expect_json": {"ok": true, "count": 5}
+}

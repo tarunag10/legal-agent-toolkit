@@ -1,0 +1,13 @@
+{
+  "name": "render_refusal_and_uncertainty_golden",
+  "kind": "render",
+  "template": "refusal_and_uncertainty",
+  "values": {"scope_note": "commercial contracts only"},
+  "expect": {
+    "ok": true,
+    "id": "refusal_and_uncertainty",
+    "kind": "escalation_rule",
+    "text_sha256": "c7f07200dd2f0f7db9b58bebadefe852ff67eb44316b5adc0e05953e617eb54d",
+    "text": {"$contains": "Scope: commercial contracts only"}
+  }
+}

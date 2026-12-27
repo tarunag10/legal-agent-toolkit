@@ -1,0 +1,13 @@
+{
+  "name": "render_tool_use_read_only_golden",
+  "kind": "render",
+  "template": "tool_use_read_only",
+  "values": {"tool_names": "documents.read, documents.find_terms"},
+  "expect": {
+    "ok": true,
+    "id": "tool_use_read_only",
+    "kind": "tool_use_pattern",
+    "text_sha256": "cf990a6dfcf9ec06f1ae14d2be4ef5f78c826d415cf69b1b29de691efed0c7de",
+    "text": {"$contains": "documents.read, documents.find_terms"}
+  }
+}

@@ -1,0 +1,13 @@
+{
+  "name": "render_unused_variable_is_error",
+  "kind": "render",
+  "template": "tool_use_read_only",
+  "values": {"tool_names": "documents.read", "extra": "x"},
+  "expect": {
+    "ok": false,
+    "error": {
+      "code": "variable_mismatch",
+      "details": {"$contains": {"$contains": "unused: extra"}}
+    }
+  }
+}
