@@ -2,9 +2,10 @@
 
 `legal-agent-toolkit` holds prompt templates and rules for legal-operations
 agents. Prompts are part of the control surface: they tell an agent what to
-cite, when to ask for approval, and when to escalate. The defaults here are
+cite, when to ask for approval, and when to escalate. The bundled prompts describe
 read-only work, explicit human approval before writes, a "not legal advice"
-notice, and named human escalation.
+notice, and named human escalation. They do not enforce those operations or
+permissions at runtime.
 
 This file is written for both users and maintainers. It resolves the project's
 safety documentation issue (#3).
@@ -32,8 +33,13 @@ safety documentation issue (#3).
 - `refusal_and_uncertainty` tells the agent to say "I don't know", never invent
   citations/dates/clause names, state assumptions, and ask a human for legal
   conclusions.
-- `legal_ops_assistant` and `contract_reviewer` end responses with "Not legal
-  advice; human review required."
+- `legal_ops_assistant` and `contract_reviewer` instruct an agent to end its
+  responses with "Not legal advice; human review required."
+- Successful CLI text rendering adds the package disclaimer when the authored
+  body lacks an exact complete standard notice. JSON retains the raw
+  rendered `text`, `safety` flags and separate `disclaimer`.
+  A caller must preserve that metadata; neither the flags nor wording
+  establish that a later response is safe.
 
 Approval should be specific to an action, target and output; the prompts ask
 for the exact action, target and payload hash before a write.
@@ -72,14 +78,35 @@ The toolkit minimises exposure:
 ## Failure behaviour
 
 - Unknown template: `unknown_template` (lists available ids); invalid id:
-  `invalid_name`; missing file: `read_error`; bad JSON: `invalid_json`.
+  `invalid_name`; missing/unreadable/non-regular file: `read_error`;
+  malformed UTF-8: `invalid_encoding`; bad or unsupported JSON (including
+  duplicate object keys, non-finite numbers or lone surrogates): `invalid_json`.
+- CLI argument errors return `invalid_arguments`; conflicting bundled and
+  custom selectors return `template_conflict`. Both exit 2.
 - Invalid template: `invalid_template` with field errors; CLI `validate --file`
-  exits 1 with the report, other errors exit 2 with `error.code`.
+  exits 1 with the report for structurally invalid templates; the aggregate
+  `validate` also exits 1 for invalid members or an empty catalogue. File,
+  render and argument errors exit 2 with `error.code`. Aggregate inventory
+  and validation results include per-file error metadata for unreadable files.
 - Rendering with missing or unused variables: `variable_mismatch` with
   `missing:` / `unused:` details; value containing `{{` leaves an unresolved
   placeholder and raises `unresolved_variable`.
 - Non-object values or template files: `invalid_values` / `invalid_template`.
-- No partial output: the CLI prints the text only after successful rendering.
+- No partial prompt on input errors: the CLI prints text only after successful
+  rendering; input failures use JSON on stdout. Check the status before using
+  any output.
+
+## Runtime authorization boundary
+
+This package does not execute or authorize tools, validate real source
+citations, redact secrets, or prevent prompt injection. A valid custom
+template can still contain unsafe instructions. The safety flags are
+declarations and the wording checks are not semantic policy verification.
+Treat templates as reviewed configuration and substituted values as untrusted
+data. Do not derive actual tool permissions from template text or variables.
+Use OS and agent-level isolation, a deny-by-default independently configured
+tool registry, separate approval checks for writes, and human review before
+reliance. See [agent integration](docs/agent-integration.md).
 
 ## How this repository implements the safety issue
 

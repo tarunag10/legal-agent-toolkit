@@ -1,0 +1,28 @@
+{
+  "name": "cli_custom_notice_not_duplicated",
+  "kind": "cli",
+  "args": [
+    "render",
+    "--template-file",
+    "{tmp}/custom.json"
+  ],
+  "expect_exit": 0,
+  "files": {
+    "custom.json": {
+      "json": {
+        "id": "custom",
+        "kind": "tool_use_pattern",
+        "title": "Custom",
+        "description": "Example",
+        "version": "1.0.0",
+        "variables": [],
+        "body": "Read documents only. Not legal advice; human review required.",
+        "safety": {
+          "not_legal_advice": true,
+          "human_review_required": true
+        }
+      }
+    }
+  },
+  "expect_text": "Read documents only. Not legal advice; human review required.\n"
+}

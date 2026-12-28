@@ -114,7 +114,11 @@ legal-agent-toolkit validate --file my-template.json
 
 `validate --file` exits 1 with the error list when a custom template is
 invalid; file/JSON problems exit 2 with `error.code` (`read_error`,
-`invalid_json`).
+`invalid_encoding` for malformed UTF-8, or `invalid_json`).
+Use either an id or `--file`, not both. `validate` without arguments checks
+the bundled catalogue, including filename/id consistency; an empty catalogue
+fails validation. `list` is an inventory, not an assertion that every template
+is valid. Check each entry's `valid` field or run `validate`.
 
 ### Render
 
@@ -133,7 +137,16 @@ Use only the documents and tool results provided in this session. If a fact is n
 End every response with: "Not legal advice; human review required."
 ```
 
-JSON output includes metadata and the disclaimer:
+Text output preserves the rendered body and adds the full package disclaimer
+when the authored template does not already contain the full disclaimer or the
+complete standard notice ("Not legal advice; human review required.").
+Matching is case-insensitive; a notice present only in substituted input does
+not suppress the fallback. Existing notices are not removed.
+
+JSON output keeps the rendered body in `text`, the full package disclaimer in
+`disclaimer`, and the declared safety flags in `safety`. Consumers must retain
+the envelope (or use text output for a human-facing prompt), not extract the
+raw `text` field and discard its metadata:
 
 ```bash
 legal-agent-toolkit render contract_reviewer \
@@ -154,7 +167,10 @@ legal-agent-toolkit render contract_reviewer \
 }
 ```
 
-Many variables can come from a JSON file; `--var` overrides it:
+Many variables can come from a UTF-8 JSON object file; `--var` overrides it.
+Both template and value files reject duplicate keys, non-finite numbers,
+unpaired Unicode surrogates and inputs that cannot be decoded or parsed.
+Files must be regular files. They are read into memory:
 
 ```bash
 legal-agent-toolkit render legal_ops_assistant --vars-file vars.json
@@ -185,11 +201,14 @@ legal-agent-toolkit render --template-file my-template.json --var team=commercia
 
 Validation rules:
 
-- `id`: 1-64 chars, lowercase letters/digits/underscore; filename must match.
+- `id`: 1-64 chars, starting with a lowercase ASCII letter, then lowercase
+  ASCII letters/digits/underscore. Bundled filenames must match the id;
+  explicitly supplied custom filenames need not.
 - `kind`: `system_prompt`, `tool_use_pattern` or `escalation_rule`.
 - `title`, `description`, `body`: non-empty strings; `version`: semver.
 - `variables`: identifier list with no duplicates; placeholders used in `body`
   and declared variables must match exactly (no undeclared, no unused).
+  A malformed or leftover opening `{{` delimiter is rejected.
 - `safety`: both `not_legal_advice` and `human_review_required` must be `true`.
 - `system_prompt` bodies must include "Not legal advice"; `escalation_rule`
   bodies must mention human escalation.
@@ -214,11 +233,28 @@ print(rendered["text"])
 
 ## Safety model
 
-Templates default to read-only work, explicit human approval before writes, a
-"not legal advice" disclaimer, and named human escalation. Validation enforces
-the safety flags and disclaimer wording so templates cannot silently lose them.
-Rendering is deterministic, local, and side-effect free (stdout only). See
-[SAFETY.md](SAFETY.md).
+Bundled templates instruct read-only work, explicit human approval before
+writes, a "not legal advice" disclaimer, and named human escalation.
+Validation checks declared safety flags and required wording; rendering
+preserves the disclaimer as described above. These are prompt instructions
+and metadata, not runtime authorization or proof that a model will comply.
+The calling agent must enforce tool allowlists, permissions, approval and
+output review independently. Rendering is deterministic, local, and writes
+only to stdout. See [SAFETY.md](SAFETY.md) and
+[agent integration](docs/agent-integration.md).
+
+### CLI exit codes
+
+| Code | Meaning |
+| -- | -- |
+| 0 | Successful operation (including list inventory, help and version) |
+| 1 | Validation report found invalid templates or an empty bundled catalogue |
+| 2 | Input, rendering, file or argument error; JSON `ok: false` and `error.code` on stdout |
+
+Even when text rendering is requested, input errors return JSON, with no
+partial rendered prompt. CLI syntax/usage errors return `invalid_arguments`;
+`--help` and `--version` remain plain text. The calling process should check
+the exit code before consuming stdout.
 
 ## Scope and limitations
 
@@ -231,7 +267,8 @@ Rendering is deterministic, local, and side-effect free (stdout only). See
 - Validation is structural and wording-based; it cannot judge prompt quality.
 - The CLI prints rendered prompts to stdout only; saving files is left to the
   caller (`> prompt.txt`).
-- No LLM call is made; token limits and model behaviour are your concern.
+- No LLM call is made; input size, token limits, externally enforced runtime
+  permissions, output encoding (use UTF-8) and model behaviour are your concern.
 
 ## Not legal advice
 

@@ -1,0 +1,38 @@
+{
+  "name": "cli_custom_json_metadata",
+  "kind": "cli",
+  "args": [
+    "render",
+    "--template-file",
+    "{tmp}/custom.json",
+    "--format",
+    "json"
+  ],
+  "expect_exit": 0,
+  "files": {
+    "custom.json": {
+      "json": {
+        "id": "custom",
+        "kind": "tool_use_pattern",
+        "title": "Custom",
+        "description": "Example",
+        "version": "1.0.0",
+        "variables": [],
+        "body": "Read documents only.",
+        "safety": {
+          "not_legal_advice": true,
+          "human_review_required": true
+        }
+      }
+    }
+  },
+  "expect_json": {
+    "ok": true,
+    "text": "Read documents only.",
+    "safety": {
+      "not_legal_advice": true,
+      "human_review_required": true
+    },
+    "disclaimer": "Template output is a starting pattern for legal-ops agents, not legal advice. A qualified human reviewer must check every draft before it is relied on."
+  }
+}
