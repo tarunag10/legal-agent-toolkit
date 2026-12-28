@@ -5,7 +5,6 @@ from __future__ import annotations
 import argparse
 import json
 import sys
-from pathlib import Path
 from typing import Any, Sequence
 
 from . import __version__
@@ -14,7 +13,7 @@ from .templates import (
     list_templates,
     load_template,
     load_template_file,
-    render_template,
+    read_json_file,
     render_template_data,
     validate_all,
     validate_template_file,
@@ -39,8 +38,14 @@ def _parse_var(raw: str) -> tuple[str, str]:
     return key, value
 
 
+class _JsonArgumentParser(argparse.ArgumentParser):
+    def error(self, message: str) -> None:
+        _emit_json(_failure("invalid_arguments", message))
+        raise SystemExit(2)
+
+
 def build_parser() -> argparse.ArgumentParser:
-    parser = argparse.ArgumentParser(
+    parser = _JsonArgumentParser(
         prog="legal-agent-toolkit",
         description="Validate and render reusable legal-operations prompt templates.",
     )
@@ -67,28 +72,25 @@ def build_parser() -> argparse.ArgumentParser:
 
 def _collect_values(args: argparse.Namespace) -> dict[str, Any]:
     values: dict[str, Any] = {}
-    if args.vars_file:
-        path = Path(args.vars_file)
-        try:
-            loaded = json.loads(path.read_text(encoding="utf-8"))
-        except OSError as exc:
-            raise TemplateError("read_error", f"could not read {path}: {exc}") from exc
-        except json.JSONDecodeError as exc:
-            raise TemplateError("invalid_json", f"{path} is not valid JSON: {exc}") from exc
+    if args.vars_file is not None:
+        loaded = read_json_file(args.vars_file)
         if not isinstance(loaded, dict):
-            raise TemplateError("invalid_values", f"{path} must contain a JSON object")
+            raise TemplateError("invalid_values", f"{args.vars_file} must contain a JSON object")
         values.update(loaded)
     values.update(dict(args.var))
     return values
 
 
 def _run_validate(args: argparse.Namespace) -> int:
+    if args.template_id is not None and args.file is not None:
+        _emit_json(_failure("template_conflict", "use either a template id or --file"))
+        return 2
     try:
-        if args.file:
+        if args.file is not None:
             report = validate_template_file(args.file)
             _emit_json({"ok": report["valid"], "result": report})
             return 0 if report["valid"] else 1
-        if args.template_id:
+        if args.template_id is not None:
             template = load_template(args.template_id)
             report = {
                 "id": template["id"],
@@ -101,35 +103,47 @@ def _run_validate(args: argparse.Namespace) -> int:
             }
             _emit_json({"ok": True, "result": report})
             return 0
+        summary = validate_all()
+        _emit_json(summary)
+        return 0 if summary["ok"] else 1
     except TemplateError as exc:
         _emit_json({"ok": False, "error": exc.to_dict()})
         return 2
-    summary = validate_all()
-    _emit_json(summary)
-    return 0 if summary["ok"] else 1
 
 
 def _run_render(args: argparse.Namespace) -> int:
-    if not args.template_id and not args.template_file:
+    if args.template_id is None and args.template_file is None:
         _emit_json(_failure("template_required", "provide a template id or --template-file"))
         return 2
-    if args.template_id and args.template_file:
+    if args.template_id is not None and args.template_file is not None:
         _emit_json(_failure("template_conflict", "use either a template id or --template-file"))
         return 2
     try:
         values = _collect_values(args)
-        if args.template_file:
-            result = render_template_data(load_template_file(args.template_file), values)
-        else:
-            result = render_template(args.template_id, values)
+        template = (
+            load_template_file(args.template_file)
+            if args.template_file is not None
+            else load_template(args.template_id)
+        )
+        result = render_template_data(template, values)
     except TemplateError as exc:
         _emit_json({"ok": False, "error": exc.to_dict()})
         return 2
     if args.format == "json":
         _emit_json({"ok": True, **result})
     else:
-        sys.stdout.write(result["text"])
-        if not result["text"].endswith("\n"):
+        text = result["text"]
+        # Only an authored, complete notice counts; a substituted value cannot
+        # suppress the fallback. Preserve the bundled and custom body verbatim.
+        body = template["body"].casefold()
+        disclaimer = result["disclaimer"]
+        if (
+            "not legal advice; human review required." not in body
+            and disclaimer.casefold() not in body
+        ):
+            text += ("\n" if text.endswith("\n") else "\n\n") + disclaimer
+        sys.stdout.write(text)
+        if not text.endswith("\n"):
             sys.stdout.write("\n")
     return 0
 
@@ -139,7 +153,11 @@ def main(argv: Sequence[str] | None = None) -> int:
     args = parser.parse_args(argv)
 
     if args.command == "list":
-        templates = list_templates()
+        try:
+            templates = list_templates()
+        except TemplateError as exc:
+            _emit_json({"ok": False, "error": exc.to_dict()})
+            return 2
         _emit_json({"ok": True, "count": len(templates), "templates": templates})
         return 0
 

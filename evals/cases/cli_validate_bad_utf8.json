@@ -1,0 +1,21 @@
+{
+  "name": "cli_validate_bad_utf8",
+  "kind": "cli",
+  "args": [
+    "validate",
+    "--file",
+    "{tmp}/invalid.json"
+  ],
+  "expect_exit": 2,
+  "files": {
+    "invalid.json": {
+      "hex": "ff"
+    }
+  },
+  "expect_json": {
+    "ok": false,
+    "error": {
+      "code": "invalid_encoding"
+    }
+  }
+}

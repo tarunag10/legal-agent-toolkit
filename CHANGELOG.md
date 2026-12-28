@@ -6,6 +6,17 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+### Fixed
+
+- Preserve the complete safety notice in successful text renders of custom
+  templates without duplicating an authored standard notice; retain the
+  existing JSON metadata contract.
+- Share UTF-8 JSON loading across template and variable files; report encoding,
+  parsing and input errors deterministically.
+- Reject malformed placeholders, mismatched bundled ids, ambiguous selectors
+  and invalid library input; report CLI syntax errors as JSON.
+- Clarify that prompt safety declarations are not runtime authorization.
+
 ## [0.1.0] - 2026-12-27
 
 ### Added

@@ -13,7 +13,8 @@ TEMPLATES_DIR = Path(__file__).resolve().parent / "templates"
 KINDS = ("system_prompt", "tool_use_pattern", "escalation_rule")
 _ID_RE = re.compile(r"^[a-z][a-z0-9_]{0,63}$")
 _VAR_RE = re.compile(r"\{\{\s*([a-zA-Z_][a-zA-Z0-9_]*)\s*\}\}")
-_SEMVER_RE = re.compile(r"^\d+\.\d+\.\d+$")
+_SEMVER_RE = re.compile(r"[0-9]+\.[0-9]+\.[0-9]+")
+_VARIABLE_NAME_RE = re.compile(r"[a-zA-Z_][a-zA-Z0-9_]*")
 _SAFETY_KEYS = ("not_legal_advice", "human_review_required")
 
 
@@ -49,7 +50,7 @@ def validate_template(template: Any) -> dict[str, Any]:
         }
     template_id = template.get("id")
     kind = template.get("kind")
-    if not isinstance(template_id, str) or not _ID_RE.match(template_id):
+    if not isinstance(template_id, str) or not _ID_RE.fullmatch(template_id):
         errors.append("id: use 1-64 chars of lowercase letters, digits or '_'")
     if kind not in KINDS:
         errors.append(f"kind: must be one of {', '.join(KINDS)}")
@@ -57,7 +58,7 @@ def validate_template(template: Any) -> dict[str, Any]:
         errors.append("title: must be a non-empty string")
     if not isinstance(template.get("description"), str) or not template["description"].strip():
         errors.append("description: must be a non-empty string")
-    if not isinstance(template.get("version"), str) or not _SEMVER_RE.match(template["version"]):
+    if not isinstance(template.get("version"), str) or not _SEMVER_RE.fullmatch(template["version"]):
         errors.append("version: must be semver such as 1.0.0")
 
     body = template.get("body")
@@ -67,7 +68,7 @@ def validate_template(template: Any) -> dict[str, Any]:
     variables = template.get("variables")
     declared: list[str] = []
     if not isinstance(variables, list) or not all(
-        isinstance(item, str) and re.match(r"^[a-zA-Z_][a-zA-Z0-9_]*$", item) for item in variables
+        isinstance(item, str) and _VARIABLE_NAME_RE.fullmatch(item) for item in variables
     ):
         errors.append("variables: must be a list of identifier strings")
     else:
@@ -75,6 +76,8 @@ def validate_template(template: Any) -> dict[str, Any]:
         duplicates = sorted({name for name in declared if declared.count(name) > 1})
         if duplicates:
             errors.append("variables: duplicates: " + ", ".join(duplicates))
+    if "{{" in _VAR_RE.sub("", body):
+        errors.append("body: malformed {{placeholder}}")
     used = extract_variables(body)
     undeclared = sorted(set(used) - set(declared))
     unused = sorted(set(declared) - set(used))
@@ -108,16 +111,50 @@ def validate_template(template: Any) -> dict[str, Any]:
 
 
 def _template_files() -> list[Path]:
-    return sorted(TEMPLATES_DIR.glob("*.json"))
-
-
-def _read_json(path: Path) -> Any:
     try:
-        return json.loads(path.read_text(encoding="utf-8"))
+        return sorted(path for path in TEMPLATES_DIR.iterdir() if path.suffix == ".json")
     except OSError as exc:
-        raise TemplateError("read_error", f"could not read {path}: {exc}") from exc
-    except json.JSONDecodeError as exc:
-        raise TemplateError("invalid_json", f"{path.name} is not valid JSON: {exc}") from exc
+        raise TemplateError("read_error", f"could not list {TEMPLATES_DIR}: {exc}") from exc
+
+
+def _unique_object(pairs: list[tuple[str, Any]]) -> dict[str, Any]:
+    result: dict[str, Any] = {}
+    for key, value in pairs:
+        if key in result:
+            raise ValueError(f"duplicate JSON key {key!r}")
+        result[key] = value
+    return result
+
+
+def read_json_file(path: str | Path) -> Any:
+    """Read a local UTF-8 JSON file with consistent, structured input errors."""
+    source = Path(path)
+    try:
+        if not source.is_file():
+            raise TemplateError("read_error", f"not a regular file: {source}")
+        raw = source.read_text(encoding="utf-8")
+    except OSError as exc:
+        raise TemplateError("read_error", f"could not read {source}: {exc}") from exc
+    except UnicodeDecodeError as exc:
+        raise TemplateError("invalid_encoding", f"{source} is not valid UTF-8: {exc}") from exc
+    try:
+        data = json.loads(raw, object_pairs_hook=_unique_object)
+        # Python accepts non-finite numbers and escaped lone surrogates by default.
+        # Reject them before they can cause invalid JSON or a text encoding failure.
+        json.dumps(data, ensure_ascii=False, allow_nan=False).encode("utf-8")
+        return data
+    except (ValueError, RecursionError) as exc:
+        raise TemplateError("invalid_json", f"{source} is not valid supported JSON: {exc}") from exc
+
+
+def _validate_bundled(template: Any, path: Path) -> dict[str, Any]:
+    report = validate_template(template)
+    if report["id"] != path.stem:
+        report["errors"].append(
+            f"id: template file {path.name} declares id {report['id']!r}, expected {path.stem!r}"
+        )
+        report["valid"] = False
+    return report
 
 
 def list_templates() -> list[dict[str, Any]]:
@@ -125,7 +162,7 @@ def list_templates() -> list[dict[str, Any]]:
     result: list[dict[str, Any]] = []
     for path in _template_files():
         try:
-            template = _read_json(path)
+            template = read_json_file(path)
         except TemplateError as exc:
             result.append(
                 {
@@ -136,10 +173,11 @@ def list_templates() -> list[dict[str, Any]]:
                     "version": None,
                     "valid": False,
                     "error_count": len(exc.details) or 1,
+                    "error": exc.to_dict(),
                 }
             )
             continue
-        report = validate_template(template)
+        report = _validate_bundled(template, path)
         result.append(
             {
                 "id": template.get("id") if isinstance(template, dict) else path.stem,
@@ -159,15 +197,18 @@ def validate_all() -> dict[str, Any]:
     results: list[dict[str, Any]] = []
     for path in _template_files():
         try:
-            template = _read_json(path)
+            template = read_json_file(path)
         except TemplateError as exc:
-            results.append({"file": path.name, "id": path.stem, "valid": False, "errors": [exc.message]})
+            results.append({
+                "file": path.name, "id": path.stem, "valid": False,
+                "errors": [exc.message], "error": exc.to_dict(),
+            })
             continue
-        report = validate_template(template)
+        report = _validate_bundled(template, path)
         results.append({"file": path.name, **report})
     valid_count = sum(1 for result in results if result["valid"])
     return {
-        "ok": valid_count == len(results),
+        "ok": bool(results) and valid_count == len(results),
         "count": len(results),
         "valid": valid_count,
         "results": results,
@@ -175,7 +216,7 @@ def validate_all() -> dict[str, Any]:
 
 
 def template_path(template_id: str) -> Path:
-    if not isinstance(template_id, str) or not _ID_RE.match(template_id):
+    if not isinstance(template_id, str) or not _ID_RE.fullmatch(template_id):
         raise TemplateError(
             "invalid_name", f"invalid template id {template_id!r}: use lowercase letters, digits or '_'"
         )
@@ -185,13 +226,17 @@ def template_path(template_id: str) -> Path:
 def load_template(template_id: str) -> dict[str, Any]:
     """Load and validate a bundled template; raises TemplateError on problems."""
     path = template_path(template_id)
-    if not path.is_file():
+    try:
+        exists = path.is_file()
+    except OSError as exc:
+        raise TemplateError("read_error", f"could not access {path}: {exc}") from exc
+    if not exists:
         raise TemplateError(
             "unknown_template",
             f"no template with id {template_id!r}",
             [f"available: {', '.join(sorted(p.stem for p in _template_files()))}"],
         )
-    template = _read_json(path)
+    template = read_json_file(path)
     if not isinstance(template, dict):
         raise TemplateError("invalid_template", f"template {template_id!r} must be a JSON object")
     if template.get("id") != template_id:
@@ -210,17 +255,13 @@ def load_template(template_id: str) -> dict[str, Any]:
 def validate_template_file(path: str | Path) -> dict[str, Any]:
     """Read and validate a custom template file; returns the validation report."""
     source = Path(path)
-    if not source.is_file():
-        raise TemplateError("read_error", f"template file not found: {source}")
-    return validate_template(_read_json(source))
+    return validate_template(read_json_file(source))
 
 
 def load_template_file(path: str | Path) -> dict[str, Any]:
     """Read and validate a custom template file; raises on invalid templates."""
     source = Path(path)
-    if not source.is_file():
-        raise TemplateError("read_error", f"template file not found: {source}")
-    template = _read_json(source)
+    template = read_json_file(source)
     report = validate_template(template)
     if not report["valid"]:
         raise TemplateError(
@@ -234,12 +275,14 @@ def render_template_data(template: dict[str, Any], values: dict[str, Any] | None
     report = validate_template(template)
     if not report["valid"]:
         raise TemplateError(
-            "invalid_template", f"template {template.get('id')!r} failed validation", report["errors"]
+            "invalid_template", f"template {report['id']!r} failed validation", report["errors"]
         )
     if values is None:
         values = {}
     if not isinstance(values, dict):
         raise TemplateError("invalid_values", "values must be a JSON object")
+    if not all(isinstance(key, str) for key in values):
+        raise TemplateError("invalid_values", "values must have string keys")
     declared = set(report["variables"])
     provided = set(values)
     missing = sorted(declared - provided)
@@ -261,7 +304,7 @@ def render_template_data(template: dict[str, Any], values: dict[str, Any] | None
         return "" if value is None else str(value)
 
     text = _VAR_RE.sub(replace, template["body"])
-    if _VAR_RE.search(text):
+    if "{{" in text:
         raise TemplateError("unresolved_variable", "rendered text still contains {{placeholders}}")
     return {
         "id": template["id"],
